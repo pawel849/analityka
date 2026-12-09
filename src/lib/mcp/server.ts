@@ -23,6 +23,7 @@ import { groupByPage, searchAdsLibrary } from "../meta-ads-library";
 import { qualifyDomains } from "../qualify-pages";
 import { PROSPECT_STATUSES, findProspects, listProspects, markProspects, termStats } from "../prospects";
 import { appendToCrm, repairPhoneCells } from "../crm";
+import { webinarStats } from "../webinars";
 import { hashEmailSync } from "../sync/woo";
 import type { AdRow } from "../importing";
 import { DECISIONS, ELEMENTS, META_URL_PARAMS, budgetPerVariant, mergeTestSettings, variantLink } from "../ad-tests";
@@ -535,7 +536,7 @@ export function buildMcpServer(origin: string): McpServer {
   server.registerTool(
     "sync_integrations",
     {
-      title: "Synchronizuj Meta / WooCommerce",
+      title: "Synchronizuj Meta / WooCommerce / WebinarJam",
       description: "Uruchamia synchronizację połączeń API projektu (wszystkich albo jednego). Połączenia (tokeny/klucze) zakłada użytkownik w aplikacji.",
       inputSchema: { project_id: z.string(), integration_id: z.string().optional() },
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
@@ -961,6 +962,18 @@ export function buildMcpServer(origin: string): McpServer {
       annotations: { readOnlyHint: false, openWorldHint: true },
     },
     safe(async () => ok(await repairPhoneCells())),
+  );
+
+  server.registerTool(
+    "get_webinar_stats",
+    {
+      title: "Wyniki webinarów (WebinarJam / EverWebinar)",
+      description:
+        "Dla projektu: każdy webinar z ostatnich N dni – zapisani, obecni na żywo, średni czas, powtórka, zakupy wg WebinarJam i zakupy w sklepie (ten sam e-mail, od zapisu do 14 dni po webinarze) – oraz źródła zapisów (UTM). Dane z połączenia WebinarJam (Źródła danych → Połączenia API).",
+      inputSchema: { project_id: z.string(), days: z.number().int().min(1).max(1095).optional().describe("Okres po dacie webinaru, domyślnie 90") },
+      annotations: { readOnlyHint: true },
+    },
+    safe(async ({ project_id, days }) => ok(await webinarStats(project_id, days ?? 90))),
   );
 
   server.registerTool(

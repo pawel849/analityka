@@ -2,12 +2,13 @@
 // w kilku uruchomieniach (stan „cursor” w integrations.state), dalej codziennie tylko ostatnie dni.
 import { one, q } from "../db";
 import { insertEvents, visitorForEmail } from "../collect";
-import { upsertAdRows, upsertOrders, type OrderIn } from "../import-store";
+import { upsertAdRows, upsertOrders, upsertRegistrants, type OrderIn } from "../import-store";
 import { unseal } from "../secret-box";
 import { META_DEFAULT_VERSION, fetchMetaInsights, metaInsightToAdRow } from "./meta";
 import { WOO_DEFAULT_PAID, fetchWooPage, wooOrderRef, wooOrderToRow, type WooOrder } from "./woo";
+import { WJ_ALL_TIME, WJ_LAST_30, fetchRegistrants, listWebinars, registrantToRow, type RegistrantRow, type WjProduct } from "./webinarjam";
 
-export type Provider = "meta" | "woocommerce";
+export type Provider = "meta" | "woocommerce" | "webinarjam";
 
 export interface IntegrationRow {
   id: string;
@@ -62,7 +63,10 @@ export async function runSync(id: string, budgetMs = BUDGET_MS): Promise<SyncRes
   const startedAt = new Date().toISOString();
   await q("UPDATE integrations SET status = 'running' WHERE id = $1", [id]);
   try {
-    const result = it.provider === "meta" ? await syncMeta(it, startedAt, budgetMs) : await syncWoo(it, startedAt, budgetMs);
+    const result =
+      it.provider === "meta" ? await syncMeta(it, startedAt, budgetMs)
+      : it.provider === "webinarjam" ? await syncWebinarJam(it, startedAt, budgetMs)
+      : await syncWoo(it, startedAt, budgetMs);
     await q(
       `UPDATE integrations SET status = $2, last_sync_at = now(), last_error = '', last_result = $3::jsonb, state = $4::jsonb WHERE id = $1`,
       [id, result.complete ? "ok" : "partial", JSON.stringify(result), JSON.stringify(it.state)],
@@ -187,6 +191,47 @@ async function syncWoo(it: IntegrationRow, startedAt: string, budgetMs: number):
   await refreshImportCount(importId, "orders");
   if (!complete && backfill) warnings.push(`Pobrano zamówienia do ${lastCreated.slice(0, 10)}. Reszta pobierze się przy kolejnej synchronizacji.`);
   return { complete, range: { from: from.slice(0, 10), to: today }, rows, removed, events, warnings };
+}
+
+/**
+ * WebinarJam / EverWebinar: wszystkie (albo wybrane) webinary, strona po stronie.
+ * Pierwsza synchronizacja – cały czas; kolejne – ostatnie 30 dni (obecność i zakupy dopisują się po webinarze).
+ */
+async function syncWebinarJam(it: IntegrationRow, startedAt: string, budgetMs: number): Promise<SyncResult> {
+  const t0 = Date.now();
+  const apiKey = unseal(it.secret);
+  const product = (it.config.product === "everwebinar" ? "everwebinar" : "webinarjam") as WjProduct;
+  const only = new Set(((it.config.webinarIds as number[] | undefined) ?? []).map(Number));
+  const all = await listWebinars(product, apiKey);
+  const webinars = only.size ? all.filter((w) => only.has(Number(w.webinar_id))) : all;
+  const warnings: string[] = [];
+  if (only.size && webinars.length < only.size) warnings.push(`Nie znaleziono części webinarów o podanych ID (znalezione: ${webinars.map((w) => w.webinar_id).join(", ") || "żaden"}).`);
+  const dateRange = it.state.done ? WJ_LAST_30 : WJ_ALL_TIME;
+  // kursor „indeks webinaru:strona” – duże konta pobierają się w kilku uruchomieniach
+  const [ci, cp] = (it.state.cursor ?? "0:1").split(":").map(Number);
+  let rows = 0;
+  let complete = true;
+  for (let wi = ci || 0; wi < webinars.length && complete; wi++) {
+    const w = webinars[wi];
+    let prevFirst = "";
+    for (let page = wi === ci ? cp || 1 : 1; page <= 500; page++) {
+      if (Date.now() - t0 > budgetMs) {
+        complete = false;
+        it.state.cursor = `${wi}:${page}`;
+        break;
+      }
+      const data = await fetchRegistrants({ product, apiKey, webinarId: Number(w.webinar_id), page, dateRange });
+      const batch = data.map((r) => registrantToRow(r, { webinar_id: Number(w.webinar_id), name: w.name })).filter((r): r is RegistrantRow => !!r);
+      // koniec: pusta strona albo ta sama strona drugi raz (gdyby API ignorowało numer strony)
+      if (!batch.length || batch[0].registrant_id === prevFirst) break;
+      prevFirst = batch[0].registrant_id;
+      await upsertRegistrants(it.project_id, it.id, product, batch);
+      rows += batch.length;
+    }
+  }
+  if (complete) it.state = { done: true, lastOkStart: startedAt };
+  else warnings.push("Nie wszyscy zapisani zostali pobrani w tym uruchomieniu – reszta pobierze się przy kolejnej synchronizacji.");
+  return { complete, rows, warnings };
 }
 
 const eventName = (ref: string) => `Zamówienie WooCommerce #${ref}`;

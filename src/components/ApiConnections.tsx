@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./forms";
 
-type Provider = "meta" | "woocommerce";
+type Provider = "meta" | "woocommerce" | "webinarjam";
 
 interface Conn {
   id: string;
@@ -20,7 +20,7 @@ interface Conn {
 
 const STATUS: Record<string, string> = { new: "Nie synchronizowano", running: "W toku…", ok: "OK", partial: "Częściowo – dokończy przy następnej synchronizacji", error: "Błąd" };
 
-const LABEL: Record<Provider, string> = { meta: "Meta Ads", woocommerce: "WooCommerce" };
+const LABEL: Record<Provider, string> = { meta: "Meta Ads", woocommerce: "WooCommerce", webinarjam: "WebinarJam / EverWebinar" };
 
 export function ApiConnections({ projectId }: { projectId: string }) {
   const [list, setList] = useState<Conn[]>([]);
@@ -54,6 +54,7 @@ export function ApiConnections({ projectId }: { projectId: string }) {
         <div className="row">
           <button className="btn small" onClick={() => { setEditing(null); setAdding("meta"); }}>+ Meta Ads</button>
           <button className="btn small" onClick={() => { setEditing(null); setAdding("woocommerce"); }}>+ WooCommerce</button>
+          <button className="btn small" onClick={() => { setEditing(null); setAdding("webinarjam"); }}>+ WebinarJam</button>
         </div>
       </div>
       <p className="hint">
@@ -103,7 +104,7 @@ export function ApiConnections({ projectId }: { projectId: string }) {
           <div className="hint">
             {c.last_sync_at ? `Ostatnio: ${new Date(c.last_sync_at).toLocaleString("pl-PL")}` : "Jeszcze nie synchronizowano"}
             {c.last_result?.range && ` · zakres ${c.last_result.range.from} – ${c.last_result.range.to}`}
-            {c.last_result?.rows != null && ` · zapisano ${c.last_result.rows} ${c.provider === "meta" ? "wierszy (reklama × dzień)" : "zamówień"}`}
+            {c.last_result?.rows != null && ` · zapisano ${c.last_result.rows} ${c.provider === "meta" ? "wierszy (reklama × dzień)" : c.provider === "webinarjam" ? "zapisanych na webinary" : "zamówień"}`}
             {!!c.last_result?.removed && ` · usunięto ${c.last_result.removed} (status nieopłacony)`}
             {c.last_result?.events != null && c.provider === "woocommerce" && ` · nowe zakupy na mapie: ${c.last_result.events}`}
           </div>
@@ -132,6 +133,9 @@ function ConnForm({ projectId, provider, conn, onDone }: { projectId: string; pr
     site: String(cfg.site ?? ""),
     paidStatuses: String(cfg.paidStatuses ?? ""),
     events: cfg.events !== false,
+    product: String(cfg.product ?? "webinarjam"),
+    webinarIds: Array.isArray(cfg.webinarIds) ? (cfg.webinarIds as number[]).join(", ") : "",
+    apiKey: "",
     days: String(cfg.days ?? 90),
     enabled: conn?.enabled ?? true,
     token: "",
@@ -164,8 +168,19 @@ function ConnForm({ projectId, provider, conn, onDone }: { projectId: string; pr
     >
       <h4 style={{ margin: "0 0 8px" }}>{conn ? "Edycja" : "Nowe połączenie"}: {LABEL[provider]}</h4>
       <div className="map-grid">
-        <label className="field">Nazwa (opcjonalnie)<input value={String(f.name)} onChange={set("name")} placeholder={provider === "meta" ? "np. Konto reklamowe klienta" : "np. Sklep klienta"} /></label>
-        {provider === "meta" ? (
+        <label className="field">Nazwa (opcjonalnie)<input value={String(f.name)} onChange={set("name")} placeholder={provider === "meta" ? "np. Konto reklamowe klienta" : provider === "webinarjam" ? "np. Webinary klienta" : "np. Sklep klienta"} /></label>
+        {provider === "webinarjam" ? (
+          <>
+            <label className="field">Produkt
+              <select value={String(f.product)} onChange={(e) => setF((x) => ({ ...x, product: e.target.value }))}>
+                <option value="webinarjam">WebinarJam (na żywo)</option>
+                <option value="everwebinar">EverWebinar (automatyczne)</option>
+              </select>
+            </label>
+            <label className="field">Klucz API<input type="password" autoComplete="off" required={!conn} value={String(f.apiKey)} onChange={set("apiKey")} placeholder={keyHint || "klucz z „API custom integration”"} /></label>
+            <label className="field">ID webinarów (opcjonalnie)<input value={String(f.webinarIds)} onChange={set("webinarIds")} placeholder="puste = wszystkie, np. 123, 456" /></label>
+          </>
+        ) : provider === "meta" ? (
           <>
             <label className="field">ID konta reklamowego<input required value={String(f.accountId)} onChange={set("accountId")} placeholder="np. 1234567890 (bez act_)" /></label>
             <label className="field">Token dostępu (ads_read)<input type="password" autoComplete="off" required={!conn} value={String(f.token)} onChange={set("token")} placeholder={keyHint || "EAAG…"} /></label>
@@ -179,7 +194,7 @@ function ConnForm({ projectId, provider, conn, onDone }: { projectId: string; pr
             <label className="field">Statusy opłacone (po przecinku)<input value={String(f.paidStatuses)} onChange={set("paidStatuses")} placeholder="processing,completed" /></label>
           </>
         )}
-        <label className="field">Pierwsze pobranie: ostatnie dni<input type="number" min={1} max={1095} value={String(f.days)} onChange={set("days")} /></label>
+        {provider !== "webinarjam" && <label className="field">Pierwsze pobranie: ostatnie dni<input type="number" min={1} max={1095} value={String(f.days)} onChange={set("days")} /></label>}
       </div>
       {provider === "woocommerce" && (
         <label className="row hint" style={{ gap: 6, marginTop: 6 }}>
@@ -193,7 +208,14 @@ function ConnForm({ projectId, provider, conn, onDone }: { projectId: string; pr
       )}
       <details className="hint" style={{ marginTop: 6 }}>
         <summary>Skąd wziąć dane dostępowe?</summary>
-        {provider === "meta" ? (
+        {provider === "webinarjam" ? (
+          <ol>
+            <li>API wymaga zatwierdzenia przez WebinarJam: jeśli konto go nie ma, złóż wniosek o klucz API (pomoc WebinarJam: „Apply for an API key”).</li>
+            <li>Klucz: panel Webinars → link <b>Advanced</b> nad dowolnym webinarem → <b>API custom integration</b>. Klucz jest jeden dla całego konta.</li>
+            <li>Pobieramy zapisanych: obecność na żywo i na powtórce, czas w pokoju, zakup, UTM. E-mail zapisujemy tylko jako skrót – do połączenia z zamówieniami ze sklepu.</li>
+            <li>Pierwsza synchronizacja pobiera wszystko, kolejne – ostatnie 30 dni.</li>
+          </ol>
+        ) : provider === "meta" ? (
           <ol>
             <li>ID konta: Menedżer reklam → adres strony zawiera <code>act=1234567890</code> (same cyfry).</li>
             <li>Token: Business Manager → Ustawienia firmy → Użytkownicy → Użytkownicy systemowi → dodaj użytkownika, przypisz mu konto reklamowe, „Wygeneruj token” z uprawnieniem <code>ads_read</code> (potrzebna jest aplikacja Meta for Developers podpięta do firmy).</li>

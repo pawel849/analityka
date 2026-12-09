@@ -21,7 +21,7 @@ export default async function DataPage({ params, searchParams }: { params: Promi
   const sec = ["skrypt", "api", "import", "webhook"].includes(s ?? "") ? s : "skrypt";
   const tabs: [string, string, LucideIcon][] = [
     ["skrypt", "Skrypt na stronach", Code2],
-    ["api", "Meta i WooCommerce", Plug],
+    ["api", "Połączenia API", Plug],
     ["import", "Import plików", Upload],
     ["webhook", "Webhook", Webhook],
   ];

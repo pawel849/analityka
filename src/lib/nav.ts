@@ -1,6 +1,6 @@
 // Narzędzia aplikacji – te same dla każdego klienta. Dane, które pokazują, zależą od wybranego projektu.
 
-export type ToolKey = "pulpit" | "lejki" | "ekonomia" | "testy" | "plan" | "os-czasu" | "dane" | "ustawienia" | "przewodnik";
+export type ToolKey = "pulpit" | "lejki" | "ekonomia" | "testy" | "webinary" | "plan" | "os-czasu" | "dane" | "ustawienia" | "przewodnik";
 
 export interface ToolDef {
   key: ToolKey;
@@ -52,6 +52,13 @@ export const TOOLS: ToolDef[] = [
       "Skopiuj wygenerowane nazwy reklam i linki z UTM do Menedżera reklam.",
       "Śledź tabelę wyników – po wydaniu budżetu zatwierdź podpowiedź (zwycięzca idzie do biblioteki).",
     ],
+  },
+  {
+    key: "webinary",
+    label: "Webinary",
+    section: "narzedzia",
+    what: "Zapisy, obecność, czas na webinarze i zakupy po nim – z WebinarJam / EverWebinar przez API.",
+    how: ["Podłącz WebinarJam w Źródła danych → Połączenia API.", "Kliknij „Synchronizuj teraz”.", "Porównaj webinary i źródła zapisów (UTM)."],
   },
   {
     key: "plan",

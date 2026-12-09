@@ -412,5 +412,34 @@ CREATE TABLE IF NOT EXISTS prospect_terms (
   pasuje INTEGER NOT NULL DEFAULT 0,
   watpliwe INTEGER NOT NULL DEFAULT 0
 );
-CREATE INDEX IF NOT EXISTS prospect_terms_term ON prospect_terms(term)
+CREATE INDEX IF NOT EXISTS prospect_terms_term ON prospect_terms(term);
+CREATE TABLE IF NOT EXISTS webinar_registrants (
+  id BIGSERIAL PRIMARY KEY,
+  project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  integration_id TEXT NOT NULL,
+  product TEXT NOT NULL,
+  registrant_id TEXT NOT NULL,
+  webinar_id BIGINT NOT NULL,
+  webinar_name TEXT NOT NULL DEFAULT '',
+  schedule_id TEXT NOT NULL DEFAULT '',
+  event_at TIMESTAMP,
+  signup_at TIMESTAMP,
+  customer TEXT NOT NULL DEFAULT '',
+  attended_live BOOLEAN NOT NULL DEFAULT false,
+  time_live_s INTEGER NOT NULL DEFAULT 0,
+  attended_replay BOOLEAN NOT NULL DEFAULT false,
+  time_replay_s INTEGER NOT NULL DEFAULT 0,
+  purchased_live BOOLEAN NOT NULL DEFAULT false,
+  revenue_live DOUBLE PRECISION NOT NULL DEFAULT 0,
+  purchased_replay BOOLEAN NOT NULL DEFAULT false,
+  revenue_replay DOUBLE PRECISION NOT NULL DEFAULT 0,
+  utm_source TEXT NOT NULL DEFAULT '',
+  utm_medium TEXT NOT NULL DEFAULT '',
+  utm_campaign TEXT NOT NULL DEFAULT '',
+  utm_term TEXT NOT NULL DEFAULT '',
+  utm_content TEXT NOT NULL DEFAULT '',
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (project_id, product, registrant_id)
+);
+CREATE INDEX IF NOT EXISTS webinar_registrants_project ON webinar_registrants(project_id, webinar_id)
 `;

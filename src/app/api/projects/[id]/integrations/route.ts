@@ -27,8 +27,12 @@ export const POST = guarded(async (req, { params }: Params<"id">) => {
   } catch (e) {
     return json({ error: e instanceof Error ? e.message : String(e) }, 400);
   }
-  if (!built.secret) return json({ error: provider === "meta" ? "Wklej token dostępu." : "Wklej klucze REST API." }, 400);
-  const name = (b.name ?? "").trim() || (provider === "meta" ? `Meta Ads ${built.config.accountId}` : `WooCommerce ${new URL(String(built.config.site)).host}`);
+  if (!built.secret) return json({ error: provider === "meta" ? "Wklej token dostępu." : provider === "webinarjam" ? "Wklej klucz API." : "Wklej klucze REST API." }, 400);
+  const name =
+    (b.name ?? "").trim() ||
+    (provider === "meta" ? `Meta Ads ${built.config.accountId}`
+      : provider === "webinarjam" ? (built.config.product === "everwebinar" ? "EverWebinar" : "WebinarJam")
+      : `WooCommerce ${new URL(String(built.config.site)).host}`);
   const iid = newId();
   await one(
     "INSERT INTO integrations (id, project_id, provider, name, config, secret) VALUES ($1, $2, $3, $4, $5::jsonb, $6) RETURNING id",

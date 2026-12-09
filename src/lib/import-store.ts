@@ -1,6 +1,7 @@
 // Zapis wierszy reklam i zamówień – wspólny dla importu CSV i synchronizacji przez API.
 import { q } from "./db";
 import type { AdRow, EmailRow } from "./importing";
+import type { RegistrantRow } from "./sync/webinarjam";
 
 export interface OrderIn {
   order_ref: string;
@@ -86,6 +87,32 @@ export async function upsertEmails(projectId: string, importId: string, rows: Em
       `INSERT INTO email_campaigns (project_id, import_id, sent_at, name, sent, opens, clicks, unsubscribes) VALUES ${tuples.join(",")}
        ON CONFLICT (project_id, sent_at, name) DO UPDATE SET sent = EXCLUDED.sent, opens = EXCLUDED.opens, clicks = EXCLUDED.clicks,
        unsubscribes = EXCLUDED.unsubscribes, import_id = EXCLUDED.import_id`,
+      values,
+    );
+  }
+}
+
+const WR_COLS = [
+  "registrant_id", "webinar_id", "webinar_name", "schedule_id", "event_at", "signup_at", "customer", "attended_live", "time_live_s",
+  "attended_replay", "time_replay_s", "purchased_live", "revenue_live", "purchased_replay", "revenue_replay",
+  "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content",
+] as const;
+
+/** Zapisani na webinar (WebinarJam/EverWebinar) – nadpisuje po (projekt, produkt, id zapisu), bo obecność i zakupy zmieniają się po webinarze. */
+export async function upsertRegistrants(projectId: string, integrationId: string, product: string, rows: RegistrantRow[]) {
+  for (let i = 0; i < rows.length; i += 300) {
+    const unique = new Map<string, RegistrantRow>();
+    for (const r of rows.slice(i, i + 300)) unique.set(r.registrant_id, r);
+    const values: unknown[] = [];
+    const n = WR_COLS.length + 3;
+    const tuples = [...unique.values()].map((r, j) => {
+      values.push(projectId, integrationId, product, ...WR_COLS.map((c) => r[c]));
+      return `(${Array.from({ length: n }, (_, k) => `$${j * n + k + 1}`).join(",")})`;
+    });
+    await q(
+      `INSERT INTO webinar_registrants (project_id, integration_id, product, ${WR_COLS.join(", ")}) VALUES ${tuples.join(",")}
+       ON CONFLICT (project_id, product, registrant_id) DO UPDATE SET
+       ${WR_COLS.filter((c) => c !== "registrant_id").map((c) => `${c} = EXCLUDED.${c}`).join(", ")}, integration_id = EXCLUDED.integration_id, updated_at = now()`,
       values,
     );
   }

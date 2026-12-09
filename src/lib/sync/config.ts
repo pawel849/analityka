@@ -15,6 +15,10 @@ export interface IntegrationInput {
   secret?: string;
   paidStatuses?: string;
   events?: boolean;
+  // WebinarJam / EverWebinar
+  product?: string;
+  apiKey?: string;
+  webinarIds?: string;
   // wspólne
   days?: number;
   enabled?: boolean;
@@ -38,6 +42,14 @@ export function buildConfig(provider: string, b: IntegrationInput, prev?: Record
     const secret = (b.secret ?? "").trim();
     if ((key && !secret) || (!key && secret)) throw new Error("Podaj oba klucze: Consumer key i Consumer secret.");
     return { config: { site, paidStatuses, events, days }, secret: key ? seal(`${key}\n${secret}`) : null };
+  }
+  if (provider === "webinarjam") {
+    const product = (b.product ?? prev?.product) === "everwebinar" ? "everwebinar" : "webinarjam";
+    const raw = b.webinarIds ?? (Array.isArray(prev?.webinarIds) ? (prev!.webinarIds as number[]).join(",") : "");
+    const ids = String(raw).split(/[\s,;]+/).filter(Boolean);
+    if (ids.some((x) => !/^\d+$/.test(x))) throw new Error("ID webinarów: same liczby oddzielone przecinkami (albo puste = wszystkie).");
+    const apiKey = (b.apiKey ?? "").trim();
+    return { config: { product, webinarIds: ids.map(Number), days }, secret: apiKey ? seal(apiKey) : null };
   }
   throw new Error("Nieznany rodzaj integracji");
 }
