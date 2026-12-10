@@ -56,6 +56,8 @@ export function wooOrderToRow(o: WooOrder, paidStatuses: string[]): OrderIn | nu
     utm_source: attribution(o, "utm_source"),
     utm_medium: attribution(o, "utm_medium"),
     utm_campaign: attribution(o, "utm_campaign"),
+    utm_term: attribution(o, "utm_term"),
+    utm_content: attribution(o, "utm_content"),
   };
 }
 

@@ -13,6 +13,8 @@ export interface OrderIn {
   utm_source?: string;
   utm_medium?: string;
   utm_campaign?: string;
+  utm_term?: string;
+  utm_content?: string;
 }
 
 const AD_COLS = [
@@ -51,22 +53,25 @@ export async function upsertOrders(projectId: string, importId: string, source: 
     for (const r of rows.slice(i, i + 500)) unique.set(String(r.order_ref), r);
     const values: unknown[] = [];
     const tuples = [...unique.values()].map((r, j) => {
-      const base = j * 12;
+      const base = j * 14;
       values.push(
         projectId, importId, source.slice(0, 100), String(r.order_ref).slice(0, 100), r.ts, String(r.customer ?? "").slice(0, 64),
         Number(r.gross) || 0, JSON.stringify(r.products ?? []), String(r.coupon ?? "").slice(0, 200),
         String(r.utm_source ?? "").slice(0, 200), String(r.utm_medium ?? "").slice(0, 200), String(r.utm_campaign ?? "").slice(0, 200),
+        String(r.utm_term ?? "").slice(0, 200), String(r.utm_content ?? "").slice(0, 200),
       );
-      return `(${Array.from({ length: 12 }, (_, k) => `$${base + k + 1}${k === 7 ? "::jsonb" : ""}`).join(",")})`;
+      return `(${Array.from({ length: 14 }, (_, k) => `$${base + k + 1}${k === 7 ? "::jsonb" : ""}`).join(",")})`;
     });
     // Puste UTM w nowym wierszu nie kasują wcześniej zapisanego źródła (np. import CSV bez kolumn UTM).
     await q(
-      `INSERT INTO orders (project_id, import_id, source, order_ref, ts, customer, gross, products, coupon, utm_source, utm_medium, utm_campaign) VALUES ${tuples.join(",")}
+      `INSERT INTO orders (project_id, import_id, source, order_ref, ts, customer, gross, products, coupon, utm_source, utm_medium, utm_campaign, utm_term, utm_content) VALUES ${tuples.join(",")}
        ON CONFLICT (project_id, source, order_ref) DO UPDATE SET ts = EXCLUDED.ts, customer = EXCLUDED.customer,
        gross = EXCLUDED.gross, products = EXCLUDED.products, coupon = EXCLUDED.coupon, import_id = EXCLUDED.import_id,
        utm_source = COALESCE(NULLIF(EXCLUDED.utm_source, ''), orders.utm_source),
        utm_medium = COALESCE(NULLIF(EXCLUDED.utm_medium, ''), orders.utm_medium),
-       utm_campaign = COALESCE(NULLIF(EXCLUDED.utm_campaign, ''), orders.utm_campaign)`,
+       utm_campaign = COALESCE(NULLIF(EXCLUDED.utm_campaign, ''), orders.utm_campaign),
+       utm_term = COALESCE(NULLIF(EXCLUDED.utm_term, ''), orders.utm_term),
+       utm_content = COALESCE(NULLIF(EXCLUDED.utm_content, ''), orders.utm_content)`,
       values,
     );
   }

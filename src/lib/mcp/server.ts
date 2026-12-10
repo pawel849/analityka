@@ -24,6 +24,7 @@ import { qualifyDomains } from "../qualify-pages";
 import { PROSPECT_STATUSES, findProspects, listProspects, markProspects, termStats } from "../prospects";
 import { appendToCrm, repairPhoneCells } from "../crm";
 import { webinarStats } from "../webinars";
+import { adRevenue } from "../ad-revenue";
 import { hashEmailSync } from "../sync/woo";
 import type { AdRow } from "../importing";
 import { DECISIONS, ELEMENTS, META_URL_PARAMS, budgetPerVariant, mergeTestSettings, variantLink } from "../ad-tests";
@@ -974,6 +975,18 @@ export function buildMcpServer(origin: string): McpServer {
       annotations: { readOnlyHint: true },
     },
     safe(async ({ project_id, days }) => ok(await webinarStats(project_id, days ?? 90))),
+  );
+
+  server.registerTool(
+    "get_ad_revenue",
+    {
+      title: "Reklama → przychód w sklepie",
+      description:
+        "Dla każdej reklamy Meta w okresie: wydane, zapisy na webinar z tej reklamy (UTM), zamówienia i przychód brutto z WooCommerce (bezpośrednio z UTM zamówienia albo przez zapis na webinar tego samego e-maila, do 14 dni po webinarze), ROAS i kupione produkty. Plus zamówienia bez reklamy wg źródła. Klucz reklamy = nazwa (utm_content).",
+      inputSchema: { project_id: z.string(), from: z.string().describe("RRRR-MM-DD"), to: z.string().describe("RRRR-MM-DD") },
+      annotations: { readOnlyHint: true },
+    },
+    safe(async ({ project_id, from, to }) => ok(await adRevenue(project_id, from, to))),
   );
 
   server.registerTool(

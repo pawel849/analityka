@@ -18,7 +18,7 @@ export interface IntegrationRow {
   config: Record<string, unknown>;
   secret: string;
   /** ev2 = zakupy na mapie mają już nazwy produktów (jednorazowe ponowne pobranie starszych zamówień). */
-  state: { cursor?: string; done?: boolean; lastOkStart?: string; ev2?: boolean };
+  state: { cursor?: string; done?: boolean; lastOkStart?: string; ev2?: boolean; utm2?: boolean };
   last_sync_at: string | null;
 }
 
@@ -149,7 +149,8 @@ async function syncWoo(it: IntegrationRow, startedAt: string, budgetMs: number):
 
   // Pierwsza synchronizacja: zamówienia utworzone od N dni (after); potem: zmienione od ostatniej synchronizacji (modified_after).
   // Pełne pobranie: pierwsza synchronizacja albo jednorazowo, żeby dopisać nazwy produktów do zakupów na mapie.
-  const backfill = !it.state.done || (pushEvents && !it.state.ev2);
+  // utm2: jednorazowe ponowne pobranie, żeby dopisać utm_term / utm_content (nazwa reklamy) do zapisanych zamówień.
+  const backfill = !it.state.done || (pushEvents && !it.state.ev2) || !it.state.utm2;
   const days = Math.min(Math.max(Number(it.config.days) || 90, 1), 1095);
   const from = backfill
     ? it.state.cursor ?? `${addDays(today, -(days - 1))}T00:00:00`
@@ -185,7 +186,7 @@ async function syncWoo(it: IntegrationRow, startedAt: string, budgetMs: number):
     rows += keep.length;
     if (orders.length < 100 || (totalPages != null && page >= totalPages)) break;
   }
-  if (complete) it.state = { done: true, lastOkStart: startedAt, ev2: true };
+  if (complete) it.state = { done: true, lastOkStart: startedAt, ev2: true, utm2: true };
   else if (backfill && lastCreated) it.state.cursor = lastCreated.replace(/Z$/, "");
   else if (!complete) warnings.push("Nie wszystkie zmienione zamówienia zostały pobrane w tym uruchomieniu – kliknij „Synchronizuj teraz” ponownie.");
   await refreshImportCount(importId, "orders");
