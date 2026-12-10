@@ -5,7 +5,7 @@
 //  3) reszta → „bez reklamy” z podziałem na źródło zamówienia.
 import { q } from "./db";
 import { BUY_WINDOW_DAYS } from "./webinars";
-import { AD_SOURCES, TEST_MAX, adKey, attributeOrders, type OrderLite } from "./ad-attribution";
+import { AD_SOURCES, TEST_MAX, adKey, attributeOrders, decodeUtm, type OrderLite } from "./ad-attribution";
 export { AD_SOURCES, TEST_MAX, adKey, attributeOrders };
 
 export interface AdRevenueRow {
@@ -81,7 +81,7 @@ export async function adRevenue(projectId: string, from: string, to: string) {
     r.campaigns = [...new Set([...r.campaigns, ...(a.campaigns ?? []).filter(Boolean)])];
     r.no_spend = false;
   }
-  for (const c of regCounts) row(adKey(c.utm_content), c.utm_content).registrants += n(c.n);
+  for (const c of regCounts) row(adKey(c.utm_content), decodeUtm(c.utm_content)).registrants += n(c.n);
 
   const other = new Map<string, { orders: number; revenue: number }>();
   for (const a of attrs) {

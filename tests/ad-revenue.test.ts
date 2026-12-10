@@ -9,6 +9,9 @@ test("klucz reklamy", () => {
   assert.equal(adKey("  Głos wyraża  Twoją osobowość "), "głos wyraża twoją osobowość");
   assert.equal(adKey("Mit na temat komunikacji – kopia"), "mit na temat komunikacji");
   assert.equal(adKey("Mit na temat komunikacji - Kopia 2"), "mit na temat komunikacji");
+  assert.equal(adKey("Nie+mów+YYY+02-+grafika"), adKey("Nie mów YYY 02- grafika"));
+  assert.equal(adKey("IARO+-+Szkolenie+Medialne+-+VIDEO_01"), adKey("IARO - Szkolenie Medialne - VIDEO_01"));
+  assert.equal(adKey("100%"), "100%");
 });
 
 test("UTM w zamówieniu wygrywa", () => {

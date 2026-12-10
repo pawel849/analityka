@@ -4,9 +4,19 @@ export const AD_SOURCES = ["facebook", "fb", "ig", "instagram", "meta"];
 /** Zamówienia poniżej tej kwoty to testy (1–5 zł) – pomijane. */
 export const TEST_MAX = 10;
 
-/** Klucz reklamy: małe litery, pojedyncze spacje, bez „ – kopia” na końcu. */
+/** Nazwa z UTM bez kodowania URL („Nie+mów+YYY” → „Nie mów YYY”, %C3%B3 → ó). */
+export function decodeUtm(v: string): string {
+  const plus = v.replace(/\+/g, " ");
+  try {
+    return decodeURIComponent(plus).trim();
+  } catch {
+    return plus.trim();
+  }
+}
+
+/** Klucz reklamy: bez kodowania URL, małe litery, pojedyncze spacje, bez „ – kopia” na końcu. */
 export function adKey(name: string): string {
-  return name
+  return decodeUtm(name)
     .toLowerCase()
     .replace(/\s+/g, " ")
     .replace(/\s*[–-]\s*kopia(\s*\d+)?$/u, "")
@@ -31,7 +41,7 @@ export function attributeOrders(orders: OrderLite[], regs: RegLite[], windowDays
     byCustomer.set(r.customer, list);
   }
   return orders.map((o) => {
-    if (isAd(o.utm_source) && o.utm_content.trim()) return { ref: o.ref, ad: adKey(o.utm_content), label: o.utm_content.trim(), via: "direct", bucket: "reklama" };
+    if (isAd(o.utm_source) && o.utm_content.trim()) return { ref: o.ref, ad: adKey(o.utm_content), label: decodeUtm(o.utm_content), via: "direct", bucket: "reklama" };
     const t = Date.parse(o.ts);
     const match = (byCustomer.get(o.customer) ?? [])
       .filter((r) => {
@@ -42,7 +52,7 @@ export function attributeOrders(orders: OrderLite[], regs: RegLite[], windowDays
       })
       .sort((a, b) => Date.parse(b.signup_at ?? b.event_at ?? "") - Date.parse(a.signup_at ?? a.event_at ?? ""))[0];
     if (match) {
-      if (isAd(match.utm_source) && match.utm_content.trim()) return { ref: o.ref, ad: adKey(match.utm_content), label: match.utm_content.trim(), via: "webinar", bucket: "reklama" };
+      if (isAd(match.utm_source) && match.utm_content.trim()) return { ref: o.ref, ad: adKey(match.utm_content), label: decodeUtm(match.utm_content), via: "webinar", bucket: "reklama" };
       return { ref: o.ref, ad: null, via: "webinar", bucket: `webinar ${match.webinar} – zapis bez UTM reklamy` };
     }
     const src = o.utm_source.trim().toLowerCase();
