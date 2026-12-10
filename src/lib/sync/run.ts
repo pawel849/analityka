@@ -18,7 +18,7 @@ export interface IntegrationRow {
   config: Record<string, unknown>;
   secret: string;
   /** ev2 = zakupy na mapie mają już nazwy produktów (jednorazowe ponowne pobranie starszych zamówień). */
-  state: { cursor?: string; done?: boolean; lastOkStart?: string; ev2?: boolean; utm2?: boolean; adid?: boolean };
+  state: { cursor?: string; done?: boolean; lastOkStart?: string; ev2?: boolean; utm2?: boolean; adid?: boolean; hist?: boolean };
   last_sync_at: string | null;
 }
 
@@ -209,6 +209,8 @@ async function syncWebinarJam(it: IntegrationRow, startedAt: string, budgetMs: n
   const webinars = only.size ? all.filter((w) => only.has(Number(w.webinar_id))) : all;
   const warnings: string[] = [];
   if (only.size && webinars.length < only.size) warnings.push(`Nie znaleziono części webinarów o podanych ID (znalezione: ${webinars.map((w) => w.webinar_id).join(", ") || "żaden"}).`);
+  // hist: jednorazowo całą historię (wcześniej zmiana webinarów/produktu nie resetowała stanu i część historii nie została pobrana)
+  if (!it.state.hist) it.state.done = false;
   const dateRange = it.state.done ? WJ_LAST_30 : WJ_ALL_TIME;
   // kursor „indeks webinaru:strona” – duże konta pobierają się w kilku uruchomieniach
   const [ci, cp] = (it.state.cursor ?? "0:1").split(":").map(Number);
@@ -232,7 +234,7 @@ async function syncWebinarJam(it: IntegrationRow, startedAt: string, budgetMs: n
       rows += batch.length;
     }
   }
-  if (complete) it.state = { done: true, lastOkStart: startedAt };
+  if (complete) it.state = { done: true, lastOkStart: startedAt, hist: true };
   else warnings.push("Nie wszyscy zapisani zostali pobrani w tym uruchomieniu – reszta pobierze się przy kolejnej synchronizacji.");
   return { complete, rows, warnings };
 }

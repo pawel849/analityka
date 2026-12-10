@@ -16,8 +16,10 @@ export const PATCH = guarded(async (req, { params }: Params<"id" | "iid">) => {
   } catch (e) {
     return json({ error: e instanceof Error ? e.message : String(e) }, 400);
   }
-  // Zmiana konta / sklepu / liczby dni = pobranie historii od nowa.
-  const reset = prev.accountId !== built.config.accountId || prev.site !== built.config.site || prev.days !== built.config.days;
+  // Zmiana konta / sklepu / liczby dni / produktu WebinarJam / listy webinarów = pobranie historii od nowa.
+  const reset =
+    prev.accountId !== built.config.accountId || prev.site !== built.config.site || prev.days !== built.config.days ||
+    prev.product !== built.config.product || JSON.stringify(prev.webinarIds ?? []) !== JSON.stringify(built.config.webinarIds ?? []);
   await one(
     `UPDATE integrations SET name = $3, config = $4::jsonb, secret = COALESCE($5, secret), enabled = COALESCE($6, enabled),
        state = CASE WHEN $7 THEN '{}'::jsonb ELSE state END
