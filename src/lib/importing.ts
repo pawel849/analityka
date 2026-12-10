@@ -125,6 +125,8 @@ export interface AdRow {
   purchase_value: number;
   title: string;
   body: string;
+  /** ID reklamy Meta (z API; w imporcie CSV puste) */
+  ad_id?: string;
 }
 
 export interface OrderRow {

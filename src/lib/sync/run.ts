@@ -18,7 +18,7 @@ export interface IntegrationRow {
   config: Record<string, unknown>;
   secret: string;
   /** ev2 = zakupy na mapie mają już nazwy produktów (jednorazowe ponowne pobranie starszych zamówień). */
-  state: { cursor?: string; done?: boolean; lastOkStart?: string; ev2?: boolean; utm2?: boolean };
+  state: { cursor?: string; done?: boolean; lastOkStart?: string; ev2?: boolean; utm2?: boolean; adid?: boolean };
   last_sync_at: string | null;
 }
 
@@ -95,6 +95,8 @@ async function syncMeta(it: IntegrationRow, startedAt: string, budgetMs: number)
   const accountId = String(it.config.accountId ?? "");
   const version = String(it.config.version || META_DEFAULT_VERSION);
   const today = day(new Date());
+  // adid: jednorazowe ponowne pobranie całego okresu, żeby dopisać ID reklam (łączenie z utm_content = ID).
+  if (!it.state.adid) it.state.done = false;
   const from = startDate(it, today, 7);
   const importId = await ensureImport(it, "ads");
   const warnings: string[] = [];
@@ -118,7 +120,7 @@ async function syncMeta(it: IntegrationRow, startedAt: string, budgetMs: number)
     if (!it.state.done) it.state.cursor = cursor;
   }
   if (complete) {
-    it.state = { done: true, lastOkStart: startedAt };
+    it.state = { done: true, lastOkStart: startedAt, adid: true };
   }
   await refreshImportCount(importId, "ad_rows");
 

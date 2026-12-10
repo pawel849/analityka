@@ -35,7 +35,7 @@ const n = (v: unknown) => Number(v ?? 0) || 0;
 const iso = (v: unknown) => (v == null ? null : v instanceof Date ? v.toISOString() : String(v));
 
 export async function adRevenue(projectId: string, from: string, to: string) {
-  const [ads, regCounts, orders, afterOrders, regs] = await Promise.all([
+  const [ads, regCounts, orders, afterOrders, regs, idRows] = await Promise.all([
     q<{ ad: string; campaigns: string[]; spend: string }>(
       `SELECT ad, array_agg(DISTINCT campaign) AS campaigns, sum(spend) AS spend FROM ad_rows
        WHERE project_id = $1 AND period_start >= $2::date AND period_start <= $3::date AND ad <> ''
@@ -65,18 +65,25 @@ export async function adRevenue(projectId: string, from: string, to: string) {
          AND coalesce(event_at, signup_at)::date >= $2::date - ${BUY_WINDOW_DAYS + 1}`,
       [projectId, from, to],
     ),
+    q<{ ad_id: string; ad: string }>(
+      `SELECT DISTINCT ON (ad_id) ad_id, ad FROM ad_rows WHERE project_id = $1 AND ad_id <> '' ORDER BY ad_id, period_start DESC`,
+      [projectId],
+    ),
   ]);
+  // utm_content z samym ID reklamy ({{ad.id}}) → nazwa reklamy z Meta
+  const idName = new Map(idRows.map((r) => [r.ad_id, r.ad]));
+  const resolve = (v: string) => (/^\d{10,}$/.test((v ?? "").trim()) ? idName.get(v.trim()) ?? v : v ?? "");
 
   const parse = (o: (typeof orders)[number]): OrderLite => {
     const prods = (typeof o.products === "string" ? JSON.parse(o.products) : o.products) as { name?: string }[] | null;
     return {
       ref: o.order_ref, ts: iso(o.ts) ?? "", customer: o.customer, gross: n(o.gross),
       products: (prods ?? []).map((p) => String(p.name ?? "")).filter(Boolean),
-      utm_source: o.utm_source ?? "", utm_content: o.utm_content ?? "",
+      utm_source: o.utm_source ?? "", utm_content: resolve(o.utm_content),
     };
   };
   const parsedOrders = orders.map(parse);
-  const attrs = attributeOrders(parsedOrders, regs.map((r) => ({ ...r, signup_at: iso(r.signup_at), event_at: iso(r.event_at) })), BUY_WINDOW_DAYS);
+  const attrs = attributeOrders(parsedOrders, regs.map((r) => ({ ...r, utm_content: resolve(r.utm_content), signup_at: iso(r.signup_at), event_at: iso(r.event_at) })), BUY_WINDOW_DAYS);
   const orderByRef = new Map(parsedOrders.map((o) => [o.ref, o]));
   // późniejsze zakupy: zamówienia z okresu + wszystkie po jego końcu (do dziś)
   const later = laterPurchases([...parsedOrders, ...afterOrders.map(parse)], attrs);
@@ -97,7 +104,10 @@ export async function adRevenue(projectId: string, from: string, to: string) {
     r.campaigns = [...new Set([...r.campaigns, ...(a.campaigns ?? []).filter(Boolean)])];
     r.no_spend = false;
   }
-  for (const c of regCounts) row(adKey(c.utm_content), decodeUtm(c.utm_content)).registrants += n(c.n);
+  for (const c of regCounts) {
+    const name = resolve(c.utm_content);
+    row(adKey(name), decodeUtm(name)).registrants += n(c.n);
+  }
 
   const other = new Map<string, { orders: number; revenue: number }>();
   const laterRefs = new Set([...later.values()].flatMap((l) => l.refs));

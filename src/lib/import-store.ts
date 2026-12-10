@@ -19,10 +19,10 @@ export interface OrderIn {
 
 const AD_COLS = [
   "period_start", "period_end", "campaign", "adset", "ad", "spend", "impressions", "reach", "clicks", "video_3s", "thruplay",
-  "landing_views", "registrations", "add_to_cart", "checkouts", "purchases", "purchase_value", "title", "body",
+  "landing_views", "registrations", "add_to_cart", "checkouts", "purchases", "purchase_value", "title", "body", "ad_id",
 ] as const;
 const AD_KEY = ["period_start", "period_end", "campaign", "adset", "ad"];
-const TEXT = new Set([...AD_KEY, "title", "body"]);
+const TEXT = new Set([...AD_KEY, "title", "body", "ad_id"]);
 
 /** Nadpisuje wiersze o tym samym kluczu (okres + kampania + zestaw + reklama). */
 export async function upsertAdRows(projectId: string, importId: string, rows: AdRow[]) {
@@ -39,7 +39,7 @@ export async function upsertAdRows(projectId: string, importId: string, rows: Ad
     await q(
       `INSERT INTO ad_rows (project_id, import_id, ${AD_COLS.join(", ")}) VALUES ${tuples.join(",")}
        ON CONFLICT (project_id, period_start, period_end, campaign, adset, ad) DO UPDATE SET
-       ${AD_COLS.filter((c) => !AD_KEY.includes(c)).map((c) => `${c} = EXCLUDED.${c}`).join(", ")},
+       ${AD_COLS.filter((c) => !AD_KEY.includes(c)).map((c) => (c === "ad_id" ? "ad_id = COALESCE(NULLIF(EXCLUDED.ad_id, ''), ad_rows.ad_id)" : `${c} = EXCLUDED.${c}`)).join(", ")},
        import_id = EXCLUDED.import_id`,
       values,
     );

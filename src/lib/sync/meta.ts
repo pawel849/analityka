@@ -16,6 +16,7 @@ export interface MetaInsight {
   campaign_name?: string;
   adset_name?: string;
   ad_name?: string;
+  ad_id?: string;
   spend?: string;
   impressions?: string;
   reach?: string;
@@ -26,7 +27,7 @@ export interface MetaInsight {
 }
 
 export const META_FIELDS = [
-  "date_start", "date_stop", "campaign_name", "adset_name", "ad_name", "spend", "impressions", "reach", "inline_link_clicks",
+  "date_start", "date_stop", "campaign_name", "adset_name", "ad_name", "ad_id", "spend", "impressions", "reach", "inline_link_clicks",
   "actions", "action_values", "video_thruplay_watched_actions",
 ].join(",");
 
@@ -74,6 +75,7 @@ export function metaInsightToAdRow(r: MetaInsight): AdRow {
     purchase_value: pick(r.action_values, ACTIONS.purchases),
     title: "",
     body: "",
+    ad_id: r.ad_id ?? "",
   };
 }
 
