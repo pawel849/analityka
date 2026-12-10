@@ -35,3 +35,19 @@ test("poza oknem 14 dni i zapis bez UTM", () => {
   const [noUtm] = attributeOrders([O({})], [R({ utm_source: "", utm_content: "" })]);
   assert.deepEqual([noUtm.ad, noUtm.via, noUtm.bucket], [null, "webinar", "webinar PRO – zapis bez UTM reklamy"]);
 });
+
+test("późniejsze zakupy idą do reklamy pierwszego zakupu, bez podwójnego liczenia", async () => {
+  const { laterPurchases } = await import("../src/lib/ad-attribution.ts");
+  const orders = [
+    O({ ref: "a", ts: "2026-12-05T12:00:00Z", utm_source: "webinarjam" }),
+    O({ ref: "b", ts: "2026-12-20T12:00:00Z", gross: 4166.67, products: ["Akademia Medialna – rata"] }),
+    O({ ref: "c", ts: "2026-12-01T12:00:00Z", gross: 47 }),
+    O({ ref: "d", ts: "2026-12-21T12:00:00Z", customer: "c2", utm_source: "facebook", utm_content: "Inna" }),
+  ];
+  const attrs = attributeOrders(orders, [R({})]);
+  const later = laterPurchases(orders, attrs);
+  const l = later.get("głos wyraża twoją osobowość")!;
+  assert.equal(l.orders, 1);
+  assert.equal(l.revenue, 4166.67);
+  assert.equal(later.get("inna"), undefined);
+});

@@ -60,3 +60,36 @@ export function attributeOrders(orders: OrderLite[], regs: RegLite[], windowDays
   });
 }
 
+
+export interface Later { orders: number; revenue: number; products: Map<string, number>; refs: string[] }
+
+/**
+ * Późniejsze zakupy kupujących z reklamy: dla każdego klienta bierzemy jego pierwsze zamówienie przypisane do reklamy,
+ * a potem doliczamy tej reklamie każde kolejne zamówienie tego klienta, które samo nie jest przypisane do żadnej reklamy
+ * (np. Akademia Medialna, Storytelling, raty). Bez podwójnego liczenia.
+ */
+export function laterPurchases(orders: OrderLite[], attrs: Attribution[]): Map<string, Later> {
+  const byRef = new Map(orders.map((o) => [o.ref, o]));
+  const counted = new Set(attrs.filter((a) => a.ad).map((a) => a.ref));
+  const first = new Map<string, { ad: string; t: number }>();
+  for (const a of attrs) {
+    if (!a.ad) continue;
+    const o = byRef.get(a.ref);
+    if (!o?.customer) continue;
+    const t = Date.parse(o.ts);
+    const cur = first.get(o.customer);
+    if (!cur || t < cur.t) first.set(o.customer, { ad: a.ad, t });
+  }
+  const out = new Map<string, Later>();
+  for (const o of orders) {
+    const f = o.customer ? first.get(o.customer) : undefined;
+    if (!f || counted.has(o.ref) || Date.parse(o.ts) <= f.t) continue;
+    const l: Later = out.get(f.ad) ?? { orders: 0, revenue: 0, products: new Map(), refs: [] };
+    l.refs.push(o.ref);
+    l.orders += 1;
+    l.revenue += o.gross;
+    for (const p of o.products) l.products.set(p, (l.products.get(p) ?? 0) + 1);
+    out.set(f.ad, l);
+  }
+  return out;
+}

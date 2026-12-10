@@ -18,7 +18,7 @@ export function AdRevenueView({ r }: { r: AdRevenue }) {
       <div className="tbl-wrap">
         <table className="tbl">
           <thead>
-            <tr><th>Reklama</th><th>Wydane</th><th>Zapisy</th><th>Zamówienia</th><th>Przychód Woo</th><th>ROAS</th><th>Produkty</th></tr>
+            <tr><th>Reklama</th><th>Wydane</th><th>Zapisy</th><th>Zamówienia</th><th>Przychód Woo</th><th>ROAS</th><th title="Kolejne zakupy tych samych kupujących do dziś (Akademia, Storytelling, raty…)">Później</th><th>ROAS z późniejszymi</th><th>Produkty</th></tr>
           </thead>
           <tbody>
             {r.ads.map((a) => (
@@ -28,13 +28,17 @@ export function AdRevenueView({ r }: { r: AdRevenue }) {
                 <td>{a.registrants ? int(a.registrants) : "—"}</td>
                 <td title={`bezpośrednio: ${a.orders_direct}, przez webinar: ${a.orders_webinar}`}>{a.orders ? `${a.orders} (${a.orders_direct} bezp. / ${a.orders_webinar} web.)` : "—"}</td>
                 <td>{a.revenue ? zl(a.revenue) : "—"}</td>
-                <td>{a.roas == null ? "—" : a.roas.toFixed(2).replace(".", ",")}</td>
+                <td>{a.roas == null ? "—" : a.roas.toFixed(2).replace(".", ",")}{a.low_sample && a.orders > 0 && <small className="gap-tag" title="Mniej niż 5 zamówień – wynik niepewny"> mało danych</small>}</td>
+                <td title={a.later_products.map((p) => `${p.name} ×${p.n}`).join(", ")}>{a.later_orders ? `${zl(a.later_revenue)} (${a.later_orders})` : "—"}</td>
+                <td><b>{a.roas_total == null ? "—" : a.roas_total.toFixed(2).replace(".", ",")}</b></td>
                 <td><small>{a.products.slice(0, 4).map((p) => `${p.name} ×${p.n}`).join(", ")}</small></td>
               </tr>
             ))}
             <tr>
               <td><b>Razem reklamy</b></td><td><b>{zl(r.totals.spend)}</b></td><td></td><td><b>{r.totals.orders}</b></td><td><b>{zl(r.totals.revenue)}</b></td>
-              <td><b>{r.totals.spend > 0 ? (r.totals.revenue / r.totals.spend).toFixed(2).replace(".", ",") : "—"}</b></td><td></td>
+              <td><b>{r.totals.spend > 0 ? (r.totals.revenue / r.totals.spend).toFixed(2).replace(".", ",") : "—"}</b></td>
+              <td><b>{zl(r.totals.later_revenue)}</b></td>
+              <td><b>{r.totals.spend > 0 ? ((r.totals.revenue + r.totals.later_revenue) / r.totals.spend).toFixed(2).replace(".", ",") : "—"}</b></td><td></td>
             </tr>
           </tbody>
         </table>
