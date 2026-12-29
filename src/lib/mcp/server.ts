@@ -25,6 +25,7 @@ import { PROSPECT_STATUSES, findProspects, listProspects, markProspects, termSta
 import { appendToCrm, repairPhoneCells } from "../crm";
 import { webinarStats } from "../webinars";
 import { adRevenue } from "../ad-revenue";
+import { leadSources } from "../leads";
 import { hashEmailSync } from "../sync/woo";
 import type { AdRow } from "../importing";
 import { DECISIONS, ELEMENTS, META_URL_PARAMS, budgetPerVariant, mergeTestSettings, variantLink } from "../ad-tests";
@@ -537,7 +538,7 @@ export function buildMcpServer(origin: string): McpServer {
   server.registerTool(
     "sync_integrations",
     {
-      title: "Synchronizuj Meta / WooCommerce / WebinarJam",
+      title: "Synchronizuj Meta / WooCommerce / WebinarJam / Jotform",
       description: "Uruchamia synchronizację połączeń API projektu (wszystkich albo jednego). Połączenia (tokeny/klucze) zakłada użytkownik w aplikacji.",
       inputSchema: { project_id: z.string(), integration_id: z.string().optional() },
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
@@ -987,6 +988,21 @@ export function buildMcpServer(origin: string): McpServer {
       annotations: { readOnlyHint: true },
     },
     safe(async ({ project_id, from, to }) => ok(await adRevenue(project_id, from, to))),
+  );
+
+  server.registerTool(
+    "get_lead_sources",
+    {
+      title: "Reklama → leady high ticket (Jotform)",
+      description:
+        "Z jakiej reklamy Meta przyszły zgłoszenia z formularzy Jotform (np. Akademia Medialna): leady, wydane, koszt leada, zakupy w sklepie po zgłoszeniu, lista zgłoszeń z reklamą i sposobem ustalenia (UTM w formularzu / zapis na webinar / wcześniejsze zamówienie / wejście na stronę), leady bez reklamy. Bez danych osobowych.",
+      inputSchema: {
+        project_id: z.string(), from: z.string().describe("RRRR-MM-DD"), to: z.string().describe("RRRR-MM-DD"),
+        form_id: z.string().optional().describe("Tylko jeden formularz (ID z pola forms)"),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    safe(async ({ project_id, from, to, form_id }) => ok(await leadSources(project_id, from, to, form_id))),
   );
 
   server.registerTool(

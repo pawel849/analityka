@@ -49,6 +49,9 @@ Projekt → Integracje → „Połączenia API”:
   wyświetlenia strony docelowej, rejestracje/leady, koszyki, płatności, zakupy i wartość zakupów wg Meta.
 - **WooCommerce** (REST API wc/v3): adres sklepu (https) + klucze z uprawnieniem Odczyt. Zamówienia o statusach „opłaconych”
   (domyślnie processing, completed) → Ekonomia; zmiana statusu (zwrot, anulowanie) usuwa zamówienie. Opcjonalnie zakupy na mapie.
+- **Jotform** (API, klucz „Read Access”): zgłoszenia z wybranych formularzy → narzędzie **Leady** (`/projects/{id}/leady`, MCP `get_lead_sources`).
+  Reklama z ukrytych pól UTM formularza, a bez nich – z ostatniego kontaktu tego samego e-maila (webinar, zamówienie, wejście) do 90 dni wstecz.
+  Zapisywany tylko skrót e-maila i UTM. Daty z API traktowane jako czas Nowego Jorku (API nie podaje strefy). Testowane na atrapie API.
 - Klucze szyfrowane AES-256-GCM kluczem z `AUTH_SECRET` – po zmianie `AUTH_SECRET` trzeba je wpisać ponownie.
 - Automat: `vercel.json` → `/api/cron/sync` raz dziennie. Wymaga zmiennej **`CRON_SECRET`** (dowolny długi ciąg) na Vercelu.
 - Limit czasu jednego uruchomienia – duża historia pobiera się w kilku synchronizacjach.

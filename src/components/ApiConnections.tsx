@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./forms";
 
-type Provider = "meta" | "woocommerce" | "webinarjam";
+type Provider = "meta" | "woocommerce" | "webinarjam" | "jotform";
 
 interface Conn {
   id: string;
@@ -20,7 +20,7 @@ interface Conn {
 
 const STATUS: Record<string, string> = { new: "Nie synchronizowano", running: "W toku…", ok: "OK", partial: "Częściowo – dokończy przy następnej synchronizacji", error: "Błąd" };
 
-const LABEL: Record<Provider, string> = { meta: "Meta Ads", woocommerce: "WooCommerce", webinarjam: "WebinarJam / EverWebinar" };
+const LABEL: Record<Provider, string> = { meta: "Meta Ads", woocommerce: "WooCommerce", webinarjam: "WebinarJam / EverWebinar", jotform: "Jotform" };
 
 export function ApiConnections({ projectId }: { projectId: string }) {
   const [list, setList] = useState<Conn[]>([]);
@@ -55,6 +55,7 @@ export function ApiConnections({ projectId }: { projectId: string }) {
           <button className="btn small" onClick={() => { setEditing(null); setAdding("meta"); }}>+ Meta Ads</button>
           <button className="btn small" onClick={() => { setEditing(null); setAdding("woocommerce"); }}>+ WooCommerce</button>
           <button className="btn small" onClick={() => { setEditing(null); setAdding("webinarjam"); }}>+ WebinarJam</button>
+          <button className="btn small" onClick={() => { setEditing(null); setAdding("jotform"); }}>+ Jotform</button>
         </div>
       </div>
       <p className="hint">
@@ -104,8 +105,8 @@ export function ApiConnections({ projectId }: { projectId: string }) {
           <div className="hint">
             {c.last_sync_at ? `Ostatnio: ${new Date(c.last_sync_at).toLocaleString("pl-PL")}` : "Jeszcze nie synchronizowano"}
             {c.last_result?.range && ` · zakres ${c.last_result.range.from} – ${c.last_result.range.to}`}
-            {c.last_result?.rows != null && ` · zapisano ${c.last_result.rows} ${c.provider === "meta" ? "wierszy (reklama × dzień)" : c.provider === "webinarjam" ? "zapisanych na webinary" : "zamówień"}`}
-            {!!c.last_result?.removed && ` · usunięto ${c.last_result.removed} (status nieopłacony)`}
+            {c.last_result?.rows != null && ` · zapisano ${c.last_result.rows} ${c.provider === "meta" ? "wierszy (reklama × dzień)" : c.provider === "webinarjam" ? "zapisanych na webinary" : c.provider === "jotform" ? "zgłoszeń z formularzy" : "zamówień"}`}
+            {!!c.last_result?.removed && ` · usunięto ${c.last_result.removed}${c.provider === "woocommerce" ? " (status nieopłacony)" : ""}`}
             {c.last_result?.events != null && c.provider === "woocommerce" && ` · nowe zakupy na mapie: ${c.last_result.events}`}
           </div>
           {c.last_error && <div className="error">{c.last_error}</div>}
@@ -136,6 +137,8 @@ function ConnForm({ projectId, provider, conn, onDone }: { projectId: string; pr
     product: String(cfg.product ?? "webinarjam"),
     webinarIds: Array.isArray(cfg.webinarIds) ? (cfg.webinarIds as number[]).join(", ") : "",
     apiKey: "",
+    region: String(cfg.region ?? "us"),
+    formIds: Array.isArray(cfg.formIds) ? (cfg.formIds as string[]).join(", ") : "",
     days: String(cfg.days ?? 90),
     enabled: conn?.enabled ?? true,
     token: "",
@@ -168,7 +171,7 @@ function ConnForm({ projectId, provider, conn, onDone }: { projectId: string; pr
     >
       <h4 style={{ margin: "0 0 8px" }}>{conn ? "Edycja" : "Nowe połączenie"}: {LABEL[provider]}</h4>
       <div className="map-grid">
-        <label className="field">Nazwa (opcjonalnie)<input value={String(f.name)} onChange={set("name")} placeholder={provider === "meta" ? "np. Konto reklamowe klienta" : provider === "webinarjam" ? "np. Webinary klienta" : "np. Sklep klienta"} /></label>
+        <label className="field">Nazwa (opcjonalnie)<input value={String(f.name)} onChange={set("name")} placeholder={provider === "meta" ? "np. Konto reklamowe klienta" : provider === "webinarjam" ? "np. Webinary klienta" : provider === "jotform" ? "np. Kwalifikacje high ticket" : "np. Sklep klienta"} /></label>
         {provider === "webinarjam" ? (
           <>
             <label className="field">Produkt
@@ -179,6 +182,17 @@ function ConnForm({ projectId, provider, conn, onDone }: { projectId: string; pr
             </label>
             <label className="field">Klucz API<input type="password" autoComplete="off" required={!conn} value={String(f.apiKey)} onChange={set("apiKey")} placeholder={keyHint || "klucz z „API custom integration”"} /></label>
             <label className="field">ID webinarów (opcjonalnie)<input value={String(f.webinarIds)} onChange={set("webinarIds")} placeholder="puste = wszystkie, np. 123, 456" /></label>
+          </>
+        ) : provider === "jotform" ? (
+          <>
+            <label className="field">Klucz API<input type="password" autoComplete="off" required={!conn} value={String(f.apiKey)} onChange={set("apiKey")} placeholder={keyHint || "klucz z ustawień konta"} /></label>
+            <label className="field">Formularze high ticket<input value={String(f.formIds)} onChange={set("formIds")} placeholder="ID lub linki po przecinku; puste = wszystkie" /></label>
+            <label className="field">Dane konta
+              <select value={String(f.region)} onChange={(e) => setF((x) => ({ ...x, region: e.target.value }))}>
+                <option value="us">Standardowe (jotform.com)</option>
+                <option value="eu">Unia Europejska (eu.jotform.com)</option>
+              </select>
+            </label>
           </>
         ) : provider === "meta" ? (
           <>
@@ -194,7 +208,7 @@ function ConnForm({ projectId, provider, conn, onDone }: { projectId: string; pr
             <label className="field">Statusy opłacone (po przecinku)<input value={String(f.paidStatuses)} onChange={set("paidStatuses")} placeholder="processing,completed" /></label>
           </>
         )}
-        {provider !== "webinarjam" && <label className="field">Pierwsze pobranie: ostatnie dni<input type="number" min={1} max={1095} value={String(f.days)} onChange={set("days")} /></label>}
+        {provider !== "webinarjam" && provider !== "jotform" && <label className="field">Pierwsze pobranie: ostatnie dni<input type="number" min={1} max={1095} value={String(f.days)} onChange={set("days")} /></label>}
       </div>
       {provider === "woocommerce" && (
         <label className="row hint" style={{ gap: 6, marginTop: 6 }}>
@@ -214,6 +228,13 @@ function ConnForm({ projectId, provider, conn, onDone }: { projectId: string; pr
             <li>Klucz: panel Webinars → link <b>Advanced</b> nad dowolnym webinarem → <b>API custom integration</b>. Klucz jest jeden dla całego konta.</li>
             <li>Pobieramy zapisanych: obecność na żywo i na powtórce, czas w pokoju, zakup, UTM. E-mail zapisujemy tylko jako skrót – do połączenia z zamówieniami ze sklepu.</li>
             <li>Pierwsza synchronizacja pobiera wszystko, kolejne – ostatnie 30 dni.</li>
+          </ol>
+        ) : provider === "jotform" ? (
+          <ol>
+            <li>Klucz: Jotform → ustawienia konta → <b>API</b> → utwórz klucz. Wystarczy uprawnienie <b>Read Access</b>.</li>
+            <li>Wpisz formularze ofert high ticket – inaczej jako leady policzą się zgłoszenia ze wszystkich formularzy na koncie.</li>
+            <li>W każdym formularzu dodaj ukryte pola o nazwach <code>utm_source</code>, <code>utm_medium</code>, <code>utm_campaign</code>, <code>utm_term</code>, <code>utm_content</code>. Formularz musi być otwierany z tymi parametrami w adresie; osadzony w ramce (iframe) nie widzi adresu strony, trzeba je dopisać do adresu ramki.</li>
+            <li>Nie zapisujemy imion, e-maili, telefonów ani odpowiedzi – tylko skrót e-maila i UTM.</li>
           </ol>
         ) : provider === "meta" ? (
           <ol>

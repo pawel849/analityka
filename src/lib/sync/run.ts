@@ -2,13 +2,14 @@
 // w kilku uruchomieniach (stan „cursor” w integrations.state), dalej codziennie tylko ostatnie dni.
 import { one, q } from "../db";
 import { insertEvents, visitorForEmail } from "../collect";
-import { upsertAdRows, upsertOrders, upsertRegistrants, type OrderIn } from "../import-store";
+import { upsertAdRows, upsertLeads, upsertOrders, upsertRegistrants, type OrderIn } from "../import-store";
 import { unseal } from "../secret-box";
 import { META_DEFAULT_VERSION, fetchMetaInsights, metaInsightToAdRow } from "./meta";
 import { WOO_DEFAULT_PAID, fetchWooPage, wooOrderRef, wooOrderToRow, type WooOrder } from "./woo";
 import { WJ_ALL_TIME, WJ_LAST_30, fetchRegistrants, listWebinars, registrantToRow, type RegistrantRow, type WjProduct } from "./webinarjam";
+import { JF_PAGE, fetchSubmissions, getForm, hasUtmFields, isDeleted, listForms, submissionToRow, type JfRegion, type LeadRow } from "./jotform";
 
-export type Provider = "meta" | "woocommerce" | "webinarjam";
+export type Provider = "meta" | "woocommerce" | "webinarjam" | "jotform";
 
 export interface IntegrationRow {
   id: string;
@@ -66,6 +67,7 @@ export async function runSync(id: string, budgetMs = BUDGET_MS): Promise<SyncRes
     const result =
       it.provider === "meta" ? await syncMeta(it, startedAt, budgetMs)
       : it.provider === "webinarjam" ? await syncWebinarJam(it, startedAt, budgetMs)
+      : it.provider === "jotform" ? await syncJotform(it, startedAt, budgetMs)
       : await syncWoo(it, startedAt, budgetMs);
     await q(
       `UPDATE integrations SET status = $2, last_sync_at = now(), last_error = '', last_result = $3::jsonb, state = $4::jsonb WHERE id = $1`,
@@ -237,6 +239,51 @@ async function syncWebinarJam(it: IntegrationRow, startedAt: string, budgetMs: n
   if (complete) it.state = { done: true, lastOkStart: startedAt, hist: true };
   else warnings.push("Nie wszyscy zapisani zostali pobrani w tym uruchomieniu – reszta pobierze się przy kolejnej synchronizacji.");
   return { complete, rows, warnings };
+}
+
+/** Jotform: wszystkie zgłoszenia z wybranych (albo wszystkich) formularzy, za każdym razem od nowa – to małe zbiory. */
+async function syncJotform(it: IntegrationRow, startedAt: string, budgetMs: number): Promise<SyncResult> {
+  const t0 = Date.now();
+  const apiKey = unseal(it.secret);
+  const region = (it.config.region === "eu" ? "eu" : "us") as JfRegion;
+  const only = ((it.config.formIds as string[] | undefined) ?? []).map(String);
+  const forms = only.length ? await Promise.all(only.map((id) => getForm(region, apiKey, id))) : await listForms(region, apiKey);
+  // formularz odznaczony w ustawieniach połączenia = jego leady znikają z raportu
+  if (only.length) await q("DELETE FROM jotform_leads WHERE project_id = $1 AND integration_id = $2 AND NOT (form_id = ANY($3))", [it.project_id, it.id, only]);
+  // kursor „ID formularza:offset” – kolejność formularzy na liście może się zmienić między uruchomieniami
+  const [cf, co] = (it.state.cursor ?? "").split(":");
+  const start = Math.max(0, forms.findIndex((f) => f.id === cf));
+  const resume = forms[start]?.id === cf;
+  const warnings: string[] = [];
+  let rows = 0;
+  let removed = 0;
+  let complete = true;
+  for (let fi = start; fi < forms.length && complete; fi++) {
+    const form = forms[fi];
+    for (let offset = fi === start && resume ? Number(co) || 0 : 0; ; offset += JF_PAGE) {
+      if (Date.now() - t0 > budgetMs) {
+        complete = false;
+        it.state.cursor = `${form.id}:${offset}`;
+        break;
+      }
+      const data = await fetchSubmissions({ region, apiKey, formId: form.id, offset });
+      const batch = data.map((s) => submissionToRow(s, form)).filter((r): r is LeadRow => !!r);
+      await upsertLeads(it.project_id, it.id, batch);
+      rows += batch.length;
+      const gone = data.filter(isDeleted).map((s) => String(s.id));
+      if (gone.length)
+        removed += (await q("DELETE FROM jotform_leads WHERE project_id = $1 AND submission_id = ANY($2) RETURNING submission_id", [it.project_id, gone])).length;
+      if (offset === 0 && data.length) {
+        const newest = data.reduce((a, b) => (String(b.created_at) > String(a.created_at) ? b : a));
+        if (!hasUtmFields(newest))
+          warnings.push(`Formularz „${form.title}” nie ma pola utm_content – reklamę znajdziemy tylko dla osób rozpoznanych po e-mailu (webinar, zamówienie, wejście na stronę). Dodaj ukryte pola utm_source, utm_medium, utm_campaign, utm_term, utm_content.`);
+      }
+      if (data.length < JF_PAGE) break;
+    }
+  }
+  if (complete) it.state = { done: true, lastOkStart: startedAt };
+  else warnings.push("Nie wszystkie zgłoszenia zostały pobrane w tym uruchomieniu – reszta pobierze się przy kolejnej synchronizacji.");
+  return { complete, rows, removed, warnings };
 }
 
 const eventName = (ref: string) => `Zamówienie WooCommerce #${ref}`;
