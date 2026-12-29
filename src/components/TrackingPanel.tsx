@@ -1,5 +1,6 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
+import { usePolling } from "@/lib/use-polling";
 import { api } from "./forms";
 
 interface Ev {
@@ -34,11 +35,7 @@ export function TrackingPanel({
   const load = useCallback(() => {
     api<Ev[]>(`/api/projects/${projectId}/events`).then(setEvents).catch(() => {});
   }, [projectId]);
-  useEffect(() => {
-    load();
-    const t = setInterval(load, 10_000);
-    return () => clearInterval(t);
-  }, [load]);
+  usePolling(load, 10_000);
 
   return (
     <div className="card">

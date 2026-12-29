@@ -85,7 +85,7 @@ Test (kąt) → rundy (2–4 warianty, jeden zmieniany element) → warianty (re
   po `utm_content` (ostatnie wejście w oknie atrybucji). Tryb ręczny (`ad_test_manual`), zastępowany danymi automatycznymi.
 - Podpowiedzi 6.1 (w toku / wyłącz / przegrywa / zwycięzca / remis wg CTR), ostrzeżenia rundy 6.2, zmęczenie (tygodnie), skalowanie.
 - Decyzje zatwierdza człowiek; „wygrał” → baza następnej rundy, biblioteka zwycięzców, wpis na osi czasu.
-- Odświeżanie tabeli co 30 s (polling – nie push/websocket).
+- Odświeżanie tabeli co 10 min w widocznej karcie (polling – nie push/websocket).
 - MCP: `get_test_settings`, `update_test_settings`, `list_ad_tests`, `create_ad_test`, `create_test_round`, `get_test_round`,
   `set_variant_decision`, `add_variant_metrics`, `get_winning_elements`, `get_fatigue`.
 
@@ -140,6 +140,13 @@ Strzałka z przerywaną ramką = szacunek (co najmniej jeden węzeł ma tylko da
 3. **Settings → Environment Variables**: `APP_PASSWORD` (hasło do logowania) i `AUTH_SECRET` (długi losowy ciąg).
 4. Deploy. Tabele tworzą się same przy pierwszym uruchomieniu.
 5. W aplikacji: dodaj klienta → projekt → skopiuj skrypt śledzący na strony klienta.
+
+### Bufor zdarzeń (oszczędzanie bazy)
+
+Vercel → Storage → **Upstash for Redis** podłączony do projektu (zmienne `KV_REST_API_URL`, `KV_REST_API_TOKEN`) włącza bufor: wizyty ze skryptu
+czekają w Redisie (zaszyfrowane) i trafiają do Postgresa paczką – raz na godzinę ruchu, przy otwarciu danych w aplikacji i przy synchronizacji.
+Neon może wtedy zasypiać, a awaria bazy nie gubi wizyt. Bez tych zmiennych zapis idzie prosto do bazy.
+`/api/health` pokazuje rozmiar bazy, największe tabele i liczbę wpisów w buforze.
 
 ## Lokalnie
 

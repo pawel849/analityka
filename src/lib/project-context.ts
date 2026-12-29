@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { headers } from "next/headers";
+import { flushBuffer } from "./buffer";
 import { one, q } from "./db";
 import { currentUser } from "./auth";
 import { clientIdsOf, viewerCanClient } from "./access";
@@ -23,6 +24,7 @@ export const loadProject = cache(async (id: string): Promise<ProjectContext | nu
     [id],
   );
   if (!p || !(await viewerCanClient(p.client_id))) return null;
+  await flushBuffer(); // świeże wizyty w widokach projektu
   return { ...p, setup: (typeof p.setup === "string" ? JSON.parse(p.setup) : p.setup ?? {}) as SetupState };
 });
 

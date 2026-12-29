@@ -1,5 +1,6 @@
 // Synchronizacja integracji API. Każde uruchomienie ma limit czasu – duże historie pobierają się
 // w kilku uruchomieniach (stan „cursor” w integrations.state), dalej codziennie tylko ostatnie dni.
+import { flushBuffer } from "../buffer";
 import { one, q } from "../db";
 import { insertEvents, visitorForEmail } from "../collect";
 import { upsertAdRows, upsertLeads, upsertOrders, upsertRegistrants, type OrderIn } from "../import-store";
@@ -61,6 +62,7 @@ async function refreshImportCount(importId: string, table: "ad_rows" | "orders")
 export async function runSync(id: string, budgetMs = BUDGET_MS): Promise<SyncResult> {
   const it = await loadIntegration(id);
   if (!it) throw new Error("Nie znaleziono integracji");
+  await flushBuffer(); // zakupy ze sklepu łączymy z osobą po e-mailu, który może czekać w buforze
   const startedAt = new Date().toISOString();
   await q("UPDATE integrations SET status = 'running' WHERE id = $1", [id]);
   try {

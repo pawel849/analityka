@@ -1,5 +1,6 @@
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { verifyAiKey } from "../ai-keys";
+import { flushBuffer } from "../buffer";
 import { buildMcpServer } from "./server";
 
 /**
@@ -10,6 +11,7 @@ export async function handleMcp(req: Request, token: string | null): Promise<Res
   if (!(await verifyAiKey(token))) {
     return Response.json({ jsonrpc: "2.0", error: { code: -32001, message: "Nieprawidłowy lub wyłączony klucz dostępu (w aplikacji: „Dostęp dla AI” w górnym pasku)" }, id: null }, { status: 401 });
   }
+  await flushBuffer();
   const url = new URL(req.url);
   const origin = `${req.headers.get("x-forwarded-proto") ?? url.protocol.replace(":", "")}://${req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? url.host}`;
   const server = buildMcpServer(origin);

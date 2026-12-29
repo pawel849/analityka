@@ -1,3 +1,4 @@
+import { flushBuffer } from "@/lib/buffer";
 import { one } from "@/lib/db";
 import { insertEvents, rememberIdentity, visitorForEmail } from "@/lib/collect";
 import { parseHook } from "@/lib/webhook";
@@ -23,6 +24,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ secret:
   const ev = parseHook(body, new URL(req.url).searchParams);
   if (!ev) return Response.json({ ok: true, ignored: true });
 
+  await flushBuffer(); // powiązanie e-mail → osoba może jeszcze czekać w buforze
   let visitor = ev.visitorId;
   if (!visitor && ev.email) visitor = (await visitorForEmail(project.id, ev.email)) ?? "";
   if (!visitor && ev.email) visitor = `mail:${ev.email}`;
