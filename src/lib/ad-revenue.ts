@@ -34,8 +34,18 @@ export interface AdRevenueRow {
 const n = (v: unknown) => Number(v ?? 0) || 0;
 const iso = (v: unknown) => (v == null ? null : v instanceof Date ? v.toISOString() : String(v));
 
+/** utm_content z samym ID reklamy ({{ad.id}}) → nazwa reklamy z Meta; inne wartości bez zmian. */
+export async function adNameResolver(projectId: string): Promise<(v: string) => string> {
+  const rows = await q<{ ad_id: string; ad: string }>(
+    `SELECT DISTINCT ON (ad_id) ad_id, ad FROM ad_rows WHERE project_id = $1 AND ad_id <> '' ORDER BY ad_id, period_start DESC`,
+    [projectId],
+  );
+  const idName = new Map(rows.map((r) => [r.ad_id, r.ad]));
+  return (v) => (/^\d{10,}$/.test((v ?? "").trim()) ? idName.get(v.trim()) ?? v : v ?? "");
+}
+
 export async function adRevenue(projectId: string, from: string, to: string) {
-  const [ads, regCounts, orders, afterOrders, regs, idRows] = await Promise.all([
+  const [ads, regCounts, orders, afterOrders, regs, resolve] = await Promise.all([
     q<{ ad: string; campaigns: string[]; spend: string }>(
       `SELECT ad, array_agg(DISTINCT campaign) AS campaigns, sum(spend) AS spend FROM ad_rows
        WHERE project_id = $1 AND period_start >= $2::date AND period_start <= $3::date AND ad <> ''
@@ -65,14 +75,8 @@ export async function adRevenue(projectId: string, from: string, to: string) {
          AND coalesce(event_at, signup_at)::date >= $2::date - ${BUY_WINDOW_DAYS + 1}`,
       [projectId, from, to],
     ),
-    q<{ ad_id: string; ad: string }>(
-      `SELECT DISTINCT ON (ad_id) ad_id, ad FROM ad_rows WHERE project_id = $1 AND ad_id <> '' ORDER BY ad_id, period_start DESC`,
-      [projectId],
-    ),
+    adNameResolver(projectId),
   ]);
-  // utm_content z samym ID reklamy ({{ad.id}}) → nazwa reklamy z Meta
-  const idName = new Map(idRows.map((r) => [r.ad_id, r.ad]));
-  const resolve = (v: string) => (/^\d{10,}$/.test((v ?? "").trim()) ? idName.get(v.trim()) ?? v : v ?? "");
 
   const parse = (o: (typeof orders)[number]): OrderLite => {
     const prods = (typeof o.products === "string" ? JSON.parse(o.products) : o.products) as { name?: string }[] | null;

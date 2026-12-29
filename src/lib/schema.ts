@@ -444,5 +444,22 @@ CREATE TABLE IF NOT EXISTS webinar_registrants (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (project_id, product, registrant_id)
 );
-CREATE INDEX IF NOT EXISTS webinar_registrants_project ON webinar_registrants(project_id, webinar_id)
+CREATE INDEX IF NOT EXISTS webinar_registrants_project ON webinar_registrants(project_id, webinar_id);
+CREATE TABLE IF NOT EXISTS jotform_leads (
+  project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  integration_id TEXT NOT NULL,
+  submission_id TEXT NOT NULL,
+  form_id TEXT NOT NULL,
+  form_name TEXT NOT NULL DEFAULT '',
+  ts TIMESTAMPTZ NOT NULL,
+  customer TEXT NOT NULL DEFAULT '',
+  utm_source TEXT NOT NULL DEFAULT '',
+  utm_medium TEXT NOT NULL DEFAULT '',
+  utm_campaign TEXT NOT NULL DEFAULT '',
+  utm_term TEXT NOT NULL DEFAULT '',
+  utm_content TEXT NOT NULL DEFAULT '',
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (project_id, submission_id)
+);
+CREATE INDEX IF NOT EXISTS jotform_leads_project ON jotform_leads(project_id, ts)
 `;

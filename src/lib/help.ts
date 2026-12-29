@@ -101,7 +101,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Koszt kursanta (CAC) = wydatki ÷ kursy. Po wydaniu budżetu na wariant (domyślnie 2 × maks. CAC) aplikacja podpowiada: zwycięzca / przegrywa / wyłącz / remis. Decyzję zatwierdzasz Ty – zwycięzca trafia do biblioteki i na oś czasu.",
       "Zmęczenie: tygodniowy CTR i CAC zwycięzcy względem 1. tygodnia – alarm, gdy CTR spadnie o próg albo CAC wzrośnie. Skalowanie: CAC ≤ maksymalnego przez N dni → podpowiedź zwiększenia budżetu (aplikacja nie zmienia budżetu w Meta sama).",
       "Tryb ręczny: kliknij wiersz wariantu → „Wpisz ręcznie”, gdy integracja nie działa. Dane automatyczne zastępują ręczne, gdy zaczną spływać.",
-      "Tabela odświeża się co 30 sekund (i przyciskiem „Odśwież”).",
+      "Tabela odświeża się co 10 minut (i przyciskiem „Odśwież”).",
       "Ograniczenie: zamówienia z WooCommerce przypisują się do wariantu tylko, gdy da się je połączyć z wejściem osoby (e-mail złapany przez skrypt albo zakup wysłany ze strony z UTM).",
     ],
   },

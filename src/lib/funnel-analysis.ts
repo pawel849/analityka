@@ -1,3 +1,4 @@
+import { flushBuffer } from "./buffer";
 import { analyze, matchesFilters, type AnalysisResult, type DataMode, type GraphEdge, type GraphNode, type ManualRow, type TrackedEvent } from "./analysis";
 import { evaluate } from "./formula";
 import type { NodeFilter } from "./catalog";
@@ -151,6 +152,7 @@ export async function runFunnelAnalysis(
 }
 
 export async function loadEvents(projectId: string, from: string, to: string): Promise<{ events: TrackedEvent[]; truncated: boolean }> {
+  await flushBuffer();
   const fromTs = `${from}T00:00:00Z`;
   const toTs = `${to}T23:59:59.999Z`;
   const rawEvents = await q<{

@@ -1,6 +1,7 @@
 // Zapis wierszy reklam i zamówień – wspólny dla importu CSV i synchronizacji przez API.
 import { q } from "./db";
 import type { AdRow, EmailRow } from "./importing";
+import type { LeadRow } from "./sync/jotform";
 import type { RegistrantRow } from "./sync/webinarjam";
 
 export interface OrderIn {
@@ -118,6 +119,27 @@ export async function upsertRegistrants(projectId: string, integrationId: string
       `INSERT INTO webinar_registrants (project_id, integration_id, product, ${WR_COLS.join(", ")}) VALUES ${tuples.join(",")}
        ON CONFLICT (project_id, product, registrant_id) DO UPDATE SET
        ${WR_COLS.filter((c) => c !== "registrant_id").map((c) => `${c} = EXCLUDED.${c}`).join(", ")}, integration_id = EXCLUDED.integration_id, updated_at = now()`,
+      values,
+    );
+  }
+}
+
+const LEAD_COLS = ["submission_id", "form_id", "form_name", "ts", "customer", "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content"] as const;
+
+/** Zgłoszenia z Jotform – nadpisuje po (projekt, id zgłoszenia). */
+export async function upsertLeads(projectId: string, integrationId: string, rows: LeadRow[]) {
+  for (let i = 0; i < rows.length; i += 500) {
+    const unique = new Map(rows.slice(i, i + 500).map((r) => [r.submission_id, r]));
+    const values: unknown[] = [];
+    const n = LEAD_COLS.length + 2;
+    const tuples = [...unique.values()].map((r, j) => {
+      values.push(projectId, integrationId, ...LEAD_COLS.map((c) => r[c]));
+      return `(${Array.from({ length: n }, (_, k) => `$${j * n + k + 1}`).join(",")})`;
+    });
+    await q(
+      `INSERT INTO jotform_leads (project_id, integration_id, ${LEAD_COLS.join(", ")}) VALUES ${tuples.join(",")}
+       ON CONFLICT (project_id, submission_id) DO UPDATE SET
+       ${LEAD_COLS.filter((c) => c !== "submission_id").map((c) => `${c} = EXCLUDED.${c}`).join(", ")}, integration_id = EXCLUDED.integration_id, updated_at = now()`,
       values,
     );
   }

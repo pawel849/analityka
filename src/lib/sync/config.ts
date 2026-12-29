@@ -19,6 +19,9 @@ export interface IntegrationInput {
   product?: string;
   apiKey?: string;
   webinarIds?: string;
+  // Jotform (apiKey jak wyżej)
+  region?: string;
+  formIds?: string;
   // wspólne
   days?: number;
   enabled?: boolean;
@@ -50,6 +53,15 @@ export function buildConfig(provider: string, b: IntegrationInput, prev?: Record
     if (ids.some((x) => !/^\d+$/.test(x))) throw new Error("ID webinarów: same liczby oddzielone przecinkami (albo puste = wszystkie).");
     const apiKey = (b.apiKey ?? "").trim();
     return { config: { product, webinarIds: ids.map(Number), days }, secret: apiKey ? seal(apiKey) : null };
+  }
+  if (provider === "jotform") {
+    const region = (b.region ?? prev?.region) === "eu" ? "eu" : "us";
+    const raw = b.formIds ?? (Array.isArray(prev?.formIds) ? (prev!.formIds as string[]).join(",") : "");
+    // można wkleić samo ID albo link do formularza
+    const formIds = String(raw).split(/[\s,;]+/).filter(Boolean).map((x) => x.match(/^(?:https?:\/\/\S*?\/)?(\d{6,})\/?(?:\?\S*)?$/)?.[1] ?? "");
+    if (formIds.some((x) => !x)) throw new Error("Formularze: ID (same cyfry) albo linki do formularzy, oddzielone przecinkami. Puste = wszystkie.");
+    const apiKey = (b.apiKey ?? "").trim();
+    return { config: { region, formIds: [...new Set(formIds)], days }, secret: apiKey ? seal(apiKey) : null };
   }
   throw new Error("Nieznany rodzaj integracji");
 }

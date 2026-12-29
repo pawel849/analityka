@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
+import { usePolling } from "@/lib/use-polling";
 import { api } from "../forms";
 import { Tip } from "../Tip";
 import Link from "next/link";
@@ -14,7 +15,7 @@ import {
 } from "@/lib/ad-tests";
 import type { RoundResult, TestResult, VariantResult } from "@/lib/ad-tests-data";
 
-const REFRESH_MS = 30_000;
+const REFRESH_MS = 10 * 60_000;
 
 function Copy({ text, label = "Kopiuj" }: { text: string; label?: string }) {
   const [ok, setOk] = useState(false);
@@ -40,11 +41,7 @@ export function AdTestView({ projectId, testId, openCreator }: { projectId: stri
         .catch((e) => setErr(e.message)),
     [testId],
   );
-  useEffect(() => {
-    load();
-    const t = setInterval(load, REFRESH_MS);
-    return () => clearInterval(t);
-  }, [load]);
+  usePolling(load, REFRESH_MS);
 
   if (err) return <p className="error">{err}</p>;
   if (!data) return <p className="hint">Liczę wyniki…</p>;
@@ -81,7 +78,7 @@ export function AdTestView({ projectId, testId, openCreator }: { projectId: stri
         <span title={s.productMatch.join(", ") || "Produkt główny nie ustawiony"} className={s.productMatch.length ? "" : "warn"}>
           <ShoppingBag size={15} /> {s.productMatch.length ? (s.productMatch.length === 1 ? splitName(s.productMatch[0])[0] : `${s.productMatch.length} produkty`) : "brak produktu"}
         </span>
-        <button className="icon-btn" onClick={load} title={`Odśwież (automatycznie co 30 s, ostatnio ${loadedAt?.toLocaleTimeString("pl-PL") ?? "—"})`} aria-label="Odśwież"><RefreshCw size={15} /></button>
+        <button className="icon-btn" onClick={load} title={`Odśwież (automatycznie co 10 min, ostatnio ${loadedAt?.toLocaleTimeString("pl-PL") ?? "—"})`} aria-label="Odśwież"><RefreshCw size={15} /></button>
       </div>
 
       {creator && <RoundCreator testId={testId} angle={t.angle} settings={s} rounds={t.rounds} onDone={() => { setCreator(false); load(); }} />}

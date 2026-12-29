@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { usePolling } from "@/lib/use-polling";
 import { api } from "../forms";
 import { ApiConnections } from "../ApiConnections";
 import { LEGACY_TABS, projectHref } from "@/lib/nav";
@@ -79,12 +80,7 @@ export function SetupWizard({ projectId, origin, trackingKey, initial }: { proje
   );
 
   const loadCheck = useCallback(() => api<Check>(`/api/projects/${projectId}/setup/check`).then(setCheck).catch(() => {}), [projectId]);
-  useEffect(() => {
-    loadCheck();
-    if (!LIVE_STEPS.has(step)) return;
-    const t = setInterval(loadCheck, 5000);
-    return () => clearInterval(t);
-  }, [step, loadCheck]);
+  usePolling(loadCheck, 5000, LIVE_STEPS.has(step));
 
   const pages = s.pages ?? [];
   const sources = (s.sources ?? []).map((id) => SOURCES.find((x) => x.id === id)).filter((x): x is SourceDef => !!x);

@@ -1,7 +1,9 @@
+import { flushBuffer } from "./buffer";
 import { one, q } from "./db";
 
 /** Stan danych projektu dla przewodnika (bez danych testowych): co już dociera ze stron, linków, formularzy, zakupów i reklam. */
 export async function setupCheck(id: string) {
+  await flushBuffer();
   const [total, paths, hosts, utm, forms, purchases, orders, ads, integrations, funnels] = await Promise.all([
     one<{ n: string; last: string | null }>("SELECT count(*) AS n, max(ts) AS last FROM events WHERE project_id = $1 AND NOT is_test", [id]),
     q<{ path: string; url: string; n: string; last: string }>(
